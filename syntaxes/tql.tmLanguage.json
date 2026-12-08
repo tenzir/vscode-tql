@@ -4,6 +4,9 @@
   "displayName": "TQL",
   "patterns": [
     {
+      "include": "#prelude"
+    },
+    {
       "include": "#root"
     }
   ],
@@ -11,6 +14,41 @@
   "foldingStartMarker": "\\{\\s*$",
   "foldingStopMarker": "^\\s*\\}",
   "repository": {
+    "prelude": {
+      "comment": "The start of a file, up to its first token: a shebang, then frontmatter.",
+      "begin": "\\A(?=\\s|#!|---\\s*$)",
+      "end": "(?=\\S)",
+      "applyEndPatternLast": 1,
+      "patterns": [
+        {
+          "comment": "The engine ignores a shebang on the first line.",
+          "name": "comment.line.shebang.tql",
+          "match": "\\A#!.*"
+        },
+        {
+          "comment": "A YAML frontmatter block. The engine accepts it only after leading whitespace.",
+          "name": "meta.frontmatter.tql",
+          "begin": "^(---)\\s*$",
+          "beginCaptures": {
+            "1": {
+              "name": "comment.block.frontmatter.tql"
+            }
+          },
+          "end": "^(---)\\s*$",
+          "endCaptures": {
+            "1": {
+              "name": "comment.block.frontmatter.tql"
+            }
+          },
+          "contentName": "meta.embedded.block.yaml",
+          "patterns": [
+            {
+              "include": "source.yaml"
+            }
+          ]
+        }
+      ]
+    },
     "root": {
       "patterns": [
         {
@@ -18,10 +56,10 @@
         },
         {
           "comment": "TODO: Refactor keyword statements.",
-          "begin": "(if)",
+          "begin": "\\b(if)\\b",
           "beginCaptures": {
-            "0": {
-              "name": "keyword"
+            "1": {
+              "name": "keyword.control.conditional.tql"
             }
           },
           "patterns": [
@@ -36,10 +74,10 @@
         },
         {
           "name": "tql.operator_mode",
-          "begin": "[a-zA-Z]\\w*(?=\\s)(?!\\s*=)",
+          "begin": "(?:[a-zA-Z_]\\w*::)*[a-zA-Z_]\\w*(?=\\s|\\(|$)(?!\\s*=(?![=>]))",
           "beginCaptures": {
             "0": {
-              "name": "entity.name.function"
+              "name": "entity.name.function.operator.tql"
             }
           },
           "patterns": [
@@ -54,10 +92,10 @@
         },
         {
           "name": "tql.expression_mode",
-          "begin": "(=|\\.)",
+          "begin": "(=(?![=>])|\\.)",
           "beginCaptures": {
             "0": {
-              "name": "keyword"
+              "name": "keyword.operator.tql"
             }
           },
           "patterns": [
@@ -74,10 +112,10 @@
     },
     "match_statement": {
       "name": "meta.match.tql",
-      "begin": "(?<=\\b)(match)(?=\\b)",
+      "begin": "\\b(match)\\b",
       "beginCaptures": {
         "1": {
-          "name": "keyword"
+          "name": "keyword.control.match.tql"
         }
       },
       "patterns": [
@@ -93,7 +131,17 @@
     "match_block": {
       "name": "meta.match.body.tql",
       "begin": "{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.begin.tql"
+        }
+      },
       "end": "}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.end.tql"
+        }
+      },
       "patterns": [
         {
           "include": "#match_arm_body"
@@ -105,19 +153,37 @@
     },
     "match_arm_body": {
       "name": "meta.match.arm.body.tql",
-      "begin": "(?<==>)\\s*{",
+      "begin": "(?<==>)\\s*({)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.braces.begin.tql"
+        }
+      },
       "patterns": [
         {
           "include": "#root"
         }
       ],
-      "end": "}"
+      "end": "}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.end.tql"
+        }
+      }
     },
     "match_common": {
       "patterns": [
         {
-          "name": "keyword.operator.tql",
-          "match": "=>|\\.\\.|\\|"
+          "name": "keyword.operator.arrow.tql",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.range.tql",
+          "match": "\\.\\.(?!\\.)"
+        },
+        {
+          "name": "keyword.operator.alternative.tql",
+          "match": "\\|"
         },
         {
           "include": "#common"
@@ -127,21 +193,238 @@
     "keywords": {
       "patterns": [
         {
-          "name": "keyword",
-          "match": "(?<=\\b)(_|is|as|use|return|def|function|let|and|or|in|not|this|meta|super|for|if|while|match|else)(?=\\b)"
+          "name": "keyword.control.tql",
+          "match": "\\b(if|else|match)\\b"
+        },
+        {
+          "name": "keyword.operator.logical.tql",
+          "match": "\\b(and|or|not|in)\\b"
+        },
+        {
+          "name": "variable.language.this.tql",
+          "match": "\\bthis\\b"
+        },
+        {
+          "name": "variable.language.wildcard.tql",
+          "match": "\\b_\\b"
+        },
+        {
+          "name": "keyword.other.tql",
+          "match": "\\blet\\b"
+        },
+        {
+          "comment": "Reserved by the engine's tokenizer and rejected by its parser.",
+          "name": "keyword.other.reserved.tql",
+          "match": "\\b(self|is|as|use|return|def|function|fn|super|for|while|mod|module)\\b"
         }
       ]
     },
     "expression_keywords": {
       "patterns": [
         {
-          "name": "keyword",
-          "match": "(?<=\\b)(move)(?=\\b)"
+          "name": "keyword.other.move.tql",
+          "match": "\\bmove\\b"
+        }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.tql",
+          "match": "//.*"
+        },
+        {
+          "name": "comment.block.tql",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "comment": "Format string: f\"text {expr} {{escaped}}\"",
+          "name": "string.quoted.double.format.tql",
+          "begin": "(?<!\\w)(f)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.tql"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tql"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.tql",
+              "match": "\\{\\{|\\}\\}|\\\\(?:.|$)"
+            },
+            {
+              "name": "meta.embedded.line.tql",
+              "begin": "{",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.begin.tql"
+                }
+              },
+              "end": "}",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.end.tql"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#common"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "comment": "Raw string or raw blob: r\"...\", r#\"...\"#, br##\"...\"##. No escapes.",
+          "name": "string.quoted.double.raw.tql",
+          "begin": "(?<!\\w)(b?r)(#*)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.tql"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.tql"
+            }
+          },
+          "end": "(\")(\\2)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.end.tql"
+            }
+          }
+        },
+        {
+          "comment": "Blob string with hashes: b#\"...\"#. Backslash escapes apply.",
+          "name": "string.quoted.double.blob.tql",
+          "begin": "(?<!\\w)(b)(#+)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.tql"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.tql"
+            }
+          },
+          "end": "(\")(\\2)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.end.tql"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#string_escape"
+            }
+          ]
+        },
+        {
+          "comment": "Plain string or blob: \"...\", b\"...\".",
+          "name": "string.quoted.double.tql",
+          "begin": "(?<!\\w)(b?)(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.string.tql"
+            },
+            "2": {
+              "name": "punctuation.definition.string.begin.tql"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tql"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#string_escape"
+            }
+          ]
+        }
+      ]
+    },
+    "string_escape": {
+      "name": "constant.character.escape.tql",
+      "match": "\\\\(?:.|$)"
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.tql",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.tql",
+          "match": "\\bnull\\b"
+        },
+        {
+          "name": "constant.numeric.time.tql",
+          "match": "\\b\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})?)?"
+        },
+        {
+          "name": "constant.other.subnet.tql",
+          "match": "\\b\\d{1,3}(?:\\.\\d{1,3}){3}/\\d{1,2}\\b"
+        },
+        {
+          "name": "constant.other.subnet.tql",
+          "match": "(?<![\\w:.])(?:[0-9a-fA-F]{1,4}:|:)(?:[0-9a-fA-F]{0,4}:)+(?:\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9a-fA-F]{1,4})?/\\d{1,3}\\b"
+        },
+        {
+          "name": "constant.other.ip.tql",
+          "match": "\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b"
+        },
+        {
+          "name": "constant.other.ip.tql",
+          "match": "(?<![\\w:.])(?:[0-9a-fA-F]{1,4}:|:)(?:[0-9a-fA-F]{0,4}:)+(?:\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9a-fA-F]{1,4})?(?![\\w:.$(])"
+        },
+        {
+          "name": "constant.numeric.duration.tql",
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE]\\d+)?(?:nanoseconds?|nsecs?|ns|microseconds?|usecs?|us|milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|y)\\b"
+        },
+        {
+          "name": "constant.numeric.tql",
+          "match": "\\b\\d+(?:_\\d+)*(?:\\.\\d+(?:_\\d+)*)?(?:[eE][+-]?\\d+(?:_\\d+)*)?(?:[KMGTPE]i|[kMGTPE])?\\b"
+        },
+        {
+          "comment": "Fallback for malformed numbers, such as an unknown suffix.",
+          "name": "constant.numeric.tql",
+          "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?([a-zA-Z_][a-zA-Z_0-9]*)?"
         }
       ]
     },
     "common": {
       "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
         {
           "include": "#keywords"
         },
@@ -149,13 +432,7 @@
           "include": "#expression_keywords"
         },
         {
-          "name": "comment.line",
-          "match": "//.*"
-        },
-        {
-          "name": "comment.block",
-          "begin": "/\\*",
-          "end": "\\*/"
+          "include": "#literals"
         },
         {
           "name": "tql.paren_expr",
@@ -165,7 +442,17 @@
             }
           ],
           "begin": "\\(",
-          "end": "\\)"
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.begin.tql"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.end.tql"
+            }
+          }
         },
         {
           "name": "tql.brackets_expr",
@@ -175,29 +462,58 @@
             }
           ],
           "begin": "\\[",
-          "end": "\\]"
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.brackets.begin.tql"
+            }
+          },
+          "end": "\\]",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.brackets.end.tql"
+            }
+          }
         },
         {
           "name": "tql.braces_expr",
           "begin": "{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.braces.begin.tql"
+            }
+          },
           "end": "}",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.braces.end.tql"
+            }
+          },
           "patterns": [
             {
+              "comment": "A record starts with a key (identifier or string) and a colon, or with a spread.",
               "name": "tql.record_detected",
-              "begin": "(?=\\w+:(?!:))",
+              "begin": "(?=(?:\\w+|b?\"(?:[^\"\\\\]|\\\\.)*\"|b?r(#*)\"[^\"]*\"\\1|b#+\"[^\"]*\"#+)\\s*:(?!:)|\\.\\.\\.)",
               "patterns": [
+                {
+                  "include": "#comments"
+                },
+                {
+                  "include": "#strings"
+                },
                 {
                   "include": "#keywords"
                 },
                 {
-                  "name": "variable.other",
-                  "match": "\\w+(?=:)"
+                  "include": "#literals"
+                },
+                {
+                  "name": "variable.other.property.tql",
+                  "match": "[a-zA-Z_]\\w*(?=\\s*:(?!:))"
                 },
                 {
                   "include": "#common"
                 }
               ],
-              "comment": "(?<!,\\s*)(?=$) <<-- REMOVE THIS",
               "end": "(?=})"
             },
             {
@@ -214,49 +530,11 @@
           ]
         },
         {
-          "name": "constant.tql.time",
-          "match": "[0-9]{4}-[0-9]{1,2}-[T0-9\\-+:Z]*"
-        },
-        {
-          "name": "constant.tql.ipv4",
-          "match": "[0-9]+\\.[0-9]+(\\.[0-9]+)*"
-        },
-        {
-          "name": "constant.tql.ipv6",
-          "match": "([0-9a-fA-F]*:){2,}[0-9a-fA-F]*(\\.[0-9]+|:[0-9a-fA-F]*)*"
-        },
-        {
-          "name": "constant.numeric",
-          "match": "[0-9][0-9_]*(\\.[0-9][0-9_]*)?([a-zA-Z_][a-zA-Z_0-9]*)?",
-          "comment": "sign is not included because foo-42"
-        },
-        {
-          "match": "(\\w+)(\\$|::)",
-          "captures": {
-            "1": {
-              "name": "variable"
-            },
-            "2": {
-              "name": "keyword"
-            }
-          }
-        },
-        {
-          "name": "string.quoted.double.tql",
-          "begin": "r#\"",
-          "end": "\"#"
-        },
-        {
-          "name": "entity.name",
-          "match": "\\w+(?='|\\$|#)",
-          "comment": "\\w+(?=:|'|\\$|#)"
-        },
-        {
           "name": "tql.return_back_to_root",
           "begin": "(\\|)",
           "beginCaptures": {
             "0": {
-              "name": "keyword"
+              "name": "keyword.operator.pipe.tql"
             }
           },
           "patterns": [
@@ -267,51 +545,88 @@
           "end": "(?=})|(?<!,\\s*)(?<!\\\\\\s*)(?=$)"
         },
         {
-          "name": "string.quoted.double.tql",
-          "begin": "\"",
-          "end": "\"",
-          "patterns": [
-            {
-              "name": "constant.character.escape.tql",
-              "match": "\\\\."
+          "comment": "Global variable: $name.",
+          "name": "variable.language.global.tql",
+          "match": "(\\$)[a-zA-Z_]\\w*",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.variable.tql"
             }
-          ]
+          }
         },
         {
-          "name": "string.quoted.double.tql",
-          "begin": "r\"",
-          "end": "\""
+          "comment": "Metadata selector: @name.",
+          "name": "entity.other.attribute-name.tql",
+          "match": "(@)[a-zA-Z_]\\w*",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.tql"
+            }
+          }
         },
         {
-          "name": "keyword.operator",
-          "match": "@|;|#|'|\\\\|\\+|-|\\*|/|:|&|=|>|<|\\?|!|\\."
+          "comment": "Method call: x.name(...), including the deprecated x.?name(...).",
+          "name": "entity.name.function.method.tql",
+          "match": "(?<=\\.|\\.\\?)[a-zA-Z_]\\w*(?=\\()"
         },
         {
-          "name": "entity.name.function",
-          "match": "\\w+(?=\\()"
+          "name": "entity.name.function.call.tql",
+          "match": "[a-zA-Z_]\\w*(?=\\()"
         },
         {
-          "name": "constant.language",
-          "match": "(?<=\\b)(true|false|null)(?=\\b)"
+          "comment": "Module path segment: std::path, mod::$var.",
+          "match": "([a-zA-Z_]\\w*)(::)",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.tql"
+            },
+            "2": {
+              "name": "punctuation.separator.namespace.tql"
+            }
+          }
         },
         {
-          "name": "constant",
-          "match": "(?<=')\\w+"
+          "name": "keyword.operator.arrow.tql",
+          "match": "=>"
         },
         {
-          "name": "constant",
-          "match": "\\$\\w+"
+          "name": "keyword.operator.comparison.tql",
+          "match": "==|!=|>=|<=|>|<"
         },
         {
-          "name": "entity.name",
-          "match": "@\\w+"
+          "name": "keyword.operator.spread.tql",
+          "match": "\\.\\.\\."
         },
         {
-          "name": "keyword.operator",
-          "match": "\\$"
+          "name": "keyword.operator.range.tql",
+          "match": "\\.\\."
         },
         {
-          "name": "variable.other",
+          "name": "keyword.operator.assignment.tql",
+          "match": "="
+        },
+        {
+          "name": "keyword.operator.arithmetic.tql",
+          "match": "\\+|-|\\*|/"
+        },
+        {
+          "name": "keyword.operator.accessor.tql",
+          "match": "\\.|\\?"
+        },
+        {
+          "name": "keyword.operator.tql",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.separator.comma.tql",
+          "match": ","
+        },
+        {
+          "name": "punctuation.separator.continuation.tql",
+          "match": "\\\\(?=\\s*$)"
+        },
+        {
+          "name": "variable.other.tql",
           "match": "\\w+"
         }
       ]
